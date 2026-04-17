@@ -17,6 +17,18 @@ Throughout this skill you need to evaluate elisp in the running Emacs instance. 
 
 Code blocks below show the elisp to evaluate. Wrap them with whichever method you have.
 
+### Security note on method 3 — prefer `agent-shell-report` for progress updates
+
+`emacsclient --eval` evaluates arbitrary elisp, which is effectively arbitrary code execution against your running Emacs. If you allowlist it in a tool permission config, you grant access to the full elisp API.
+
+This package ships a narrow wrapper for the per-task progress report — the call you'll emit most frequently — in `bin/agent-shell-report`. Add that directory to your `PATH` and prefer the wrapper for the `agent-shell-dispatch-report` calls below:
+
+```sh
+agent-shell-report <task-id> <status> [detail]
+```
+
+This lets you scope the agent's permission to `Bash(agent-shell-report *)` instead of `Bash(emacsclient --eval *)`. For other dispatch functions (spawn-agent, send-to-agent, msg-send, etc.), keep using method 1, 2, or 3 — the wrapper only covers status reports.
+
 ## When to Use
 
 - User has a plan (or discussed in conversation)
@@ -71,6 +83,10 @@ Use `agent-shell-dispatch-agent-buffer` to resolve the short agent name to its f
 ```elisp
 (agent-shell-dispatch-report "TASK-ID" "working")
 ```
+or via the wrapper:
+```sh
+agent-shell-report TASK-ID working
+```
 
 After sending ALL tasks, start the task graph renderer. It enables `agent-shell-dispatch-render-mode` in the dispatcher buffer, rendering a live SVG dependency graph in the header. Pass a list of task plists:
 
@@ -100,10 +116,12 @@ Tell the user:
   ```elisp
   (agent-shell-dispatch-report "TASK-ID" "done")
   ```
+  or: `agent-shell-report TASK-ID done`
 - `[Task Error: agent (task: ID)]` — subagent hit an error. Investigate, then:
   ```elisp
   (agent-shell-dispatch-report "TASK-ID" "error" "reason")
   ```
+  or: `agent-shell-report TASK-ID error "reason"`
 
 ### Review flow:
 When the review policy requires reviews:

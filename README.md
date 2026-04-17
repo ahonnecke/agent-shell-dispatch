@@ -51,6 +51,21 @@ Clone this repository and add it to your `load-path`:
 
 `agent-shell-dispatch-global-mode` installs advice for header rendering, message queue draining, session mode propagation, and a theme change hook. All are no-ops in buffers without active dispatch state (all state is buffer-local), so it's safe to enable unconditionally. Without it, the task graph won't render and session mode changes won't propagate to subagents.
 
+### `agent-shell-report` wrapper (recommended for shell-driven agents)
+
+Agents that can only drive Emacs via `emacsclient --eval` need permission to run arbitrary elisp, which is effectively arbitrary code execution. If you allowlist `emacsclient --eval` in your agent's permission config (e.g. `Bash(emacsclient --eval *)` in Claude Code's `settings.json`), you grant the agent access to the full elisp API.
+
+This package ships a narrow wrapper at `bin/agent-shell-report` that exposes only the per-task progress call:
+
+```sh
+agent-shell-report <task-id> <status> [detail]
+# status: working | done | error
+```
+
+Add the `bin/` directory to the agent's `PATH` (symlink into `~/bin` or add to `exec-path`), then allowlist `Bash(agent-shell-report *)` instead of raw `emacsclient --eval`. The skill files documented under Usage reference both forms.
+
+The wrapper only covers `agent-shell-dispatch-report`. Other dispatch functions (`-start`, `-msg-send`, `-spawn-agent`, etc.) still require an elisp eval method — the MCP or skill-based methods (options 1 and 2 in the skill files) remain the safest choices when available.
+
 ## Requirements
 
 - Emacs 29+ (for SVG support and `text-property-search-forward`)

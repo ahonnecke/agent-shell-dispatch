@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Narrow-surface wrapper for `agent-shell-dispatch-report`.
+#
+# Agents that drive Emacs via `emacsclient --eval` need permission to run
+# arbitrary elisp, which is effectively arbitrary code execution. This
+# wrapper exposes ONLY the dispatch-report call, so the agent's allowlist
+# rule can be scoped to this one command instead of all elisp.
+#
+# Usage: agent-shell-report <task-id> <status> [detail]
+#   status: working | done | error
+#
+# Example:
+#   agent-shell-report step-1 working "reading files"
+#   agent-shell-report step-1 done
+
+set -euo pipefail
+
+if [[ $# -lt 2 || $# -gt 3 ]]; then
+  echo "Usage: $0 <task-id> <status> [detail]" >&2
+  exit 2
+fi
+
+# Escape backslashes and double-quotes for elisp string literals.
+elisp_escape() {
+  local s=$1
+  s=${s//\\/\\\\}
+  s=${s//\"/\\\"}
+  printf '"%s"' "$s"
+}
+
+task_id=$(elisp_escape "$1")
+status=$(elisp_escape "$2")
+
+if [[ $# -eq 3 ]]; then
+  detail=$(elisp_escape "$3")
+  form="(agent-shell-dispatch-report ${task_id} ${status} ${detail})"
+else
+  form="(agent-shell-dispatch-report ${task_id} ${status})"
+fi
+
+exec emacsclient --eval "$form"

@@ -19,6 +19,18 @@ Throughout this skill you need to evaluate elisp in the running Emacs instance. 
 
 Code blocks below show the elisp to evaluate. Wrap them with whichever method you have.
 
+### Security note on method 3 — prefer `agent-shell-report` for progress updates
+
+`emacsclient --eval` evaluates arbitrary elisp, which is effectively arbitrary code execution against your running Emacs. If you allowlist it in a tool permission config, you grant access to the full elisp API (`shell-command`, file IO, network, etc.).
+
+This package ships a narrow wrapper for the most common call — the per-step progress report — in `bin/agent-shell-report`. Add that directory to your `PATH` and prefer the wrapper over raw `emacsclient --eval` for the `agent-shell-dispatch-report` calls below:
+
+```sh
+agent-shell-report <task-id> <status> [detail]
+```
+
+This lets you scope the agent's permission to `Bash(agent-shell-report *)` instead of `Bash(emacsclient --eval *)`. For other functions (`agent-shell-dispatch-start`, `agent-shell-dispatch-msg-send`, etc.), keep using method 1, 2, or 3 — the wrapper only covers status reports.
+
 ## When to Use
 
 - You are about to break work into steps or create a task list
@@ -55,15 +67,27 @@ When you START a step:
 ```elisp
 (agent-shell-dispatch-report "step-1" "working" "brief description of current activity")
 ```
+or via the wrapper:
+```sh
+agent-shell-report step-1 working "brief description of current activity"
+```
 
 When you FINISH a step:
 ```elisp
 (agent-shell-dispatch-report "step-1" "done")
 ```
+or:
+```sh
+agent-shell-report step-1 done
+```
 
 If a step fails:
 ```elisp
 (agent-shell-dispatch-report "step-2" "error" "what went wrong")
+```
+or:
+```sh
+agent-shell-report step-2 error "what went wrong"
 ```
 
 ## Step 3b: Send Messages (optional)
